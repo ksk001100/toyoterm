@@ -1964,14 +1964,21 @@ mod tests {
             timers: Vec::new(),
             advised_actions: HashSet::new(),
         };
-        let mut keys = KeySequences::new(&snapshot);
+        let mut ui = test_ui_state();
+        ui.ime_preedit = None;
+        ui.key_sequences = KeySequences::new(&snapshot);
         let now = Instant::now();
         assert_eq!(
-            keys.advance(&["CTRL+X".into()], PaneId(1), false, false, now),
+            ui.key_sequences
+                .advance(&["CTRL+X".into()], PaneId(1), false, false, now),
             SequenceDispatch::Consumed
         );
+        ui.leader_deadline = Some(now);
+        assert!(!ui.update_ime_preedit(String::new()));
+        assert_eq!(ui.leader_deadline, Some(now));
         let SequenceDispatch::Binding(key) =
-            keys.advance(&["F".into()], PaneId(1), false, false, now)
+            ui.key_sequences
+                .advance(&["F".into()], PaneId(1), false, false, now)
         else {
             panic!("expected native binding");
         };
@@ -1980,15 +1987,18 @@ mod tests {
             KeybindingDispatch::Native(NativeAction::NewTab)
         );
         assert_eq!(
-            keys.advance(&["CTRL+X".into()], PaneId(1), false, false, now),
+            ui.key_sequences
+                .advance(&["CTRL+X".into()], PaneId(1), false, false, now),
             SequenceDispatch::Consumed
         );
         assert_eq!(
-            keys.advance(&["R".into()], PaneId(1), false, false, now),
+            ui.key_sequences
+                .advance(&["R".into()], PaneId(1), false, false, now),
             SequenceDispatch::Consumed
         );
         let SequenceDispatch::Binding(key) =
-            keys.advance(&["B".into()], PaneId(1), false, false, now)
+            ui.key_sequences
+                .advance(&["B".into()], PaneId(1), false, false, now)
         else {
             panic!("expected Ruby binding");
         };
@@ -1996,6 +2006,20 @@ mod tests {
             resolve_keybinding(&snapshot, [key], false),
             KeybindingDispatch::Ruby("CTRL+X R B".into())
         );
+    }
+
+    #[test]
+    fn active_ime_composition_updates_and_clears_preedit() {
+        let mut ui = test_ui_state();
+        ui.leader_deadline = Some(Instant::now());
+        assert!(ui.update_ime_preedit("入力".into()));
+        assert_eq!(ui.ime_preedit.as_deref(), Some("入力"));
+        assert!(ui.leader_deadline.is_none());
+
+        ui.leader_deadline = Some(Instant::now());
+        assert!(ui.update_ime_preedit(String::new()));
+        assert!(ui.ime_preedit.is_none());
+        assert!(ui.leader_deadline.is_none());
     }
 
     #[test]

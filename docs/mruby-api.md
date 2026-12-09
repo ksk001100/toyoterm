@@ -537,8 +537,10 @@ config.keys { leader("v").toggle_visual_mode }
 ```
 
 The leader prefix is consumed. An unmatched or expired suffix continues through
-normal input handling. IME activity, focus loss, and configuration reload clear
-leader state.
+normal input handling. IME composition updates, commits, disabling the IME,
+focus loss, and configuration reload clear leader state. Empty preedit
+notifications received while no composition is active preserve pending
+leader chords and key sequences.
 
 Prefix repeat events are consumed without extending the original timeout.
 
