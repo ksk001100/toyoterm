@@ -2446,7 +2446,9 @@ pub(super) fn measure_cell_width(
 ) -> f32 {
     let font_size = font_size.max(1.0);
     let font_family = resolved_font_family_name(font_system.db(), font_family, font_weight);
-    let mut probe = Buffer::new(font_system, Metrics::new(font_size, font_size * 2.0));
+    // Populate the probe before shaping so the empty default buffer cannot
+    // load a font for its ellipsis using the default attributes.
+    let mut probe = Buffer::new_empty(Metrics::new(font_size, font_size * 2.0));
     probe.set_wrap(Wrap::None);
     probe.set_text(
         "0",

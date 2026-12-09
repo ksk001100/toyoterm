@@ -1746,18 +1746,24 @@ fn generic_monospace_shaping_does_not_map_unused_monospaced_family() {
 
     let installed = configured_font_system(&[]);
     let database = installed.db();
-    // Cell-width measurement shapes "0". A font without that glyph
-    // legitimately loads a fallback and cannot serve as the primary.
+    // The shaper lays out both the width probe and its ellipsis. The primary
+    // must support both for this test to rule out legitimate fallback.
     let Some(primary) = database.faces().find(|face| {
         face.monospaced
             && !face.post_script_name.contains("Emoji")
             && matches!(face.source, glyphon::fontdb::Source::File(_))
             && database
                 .with_face_data(face.id, |data, index| {
-                    FontRef::from_index(data, index).ok()?.charmap().map('0')
+                    FontRef::from_index(data, index).is_ok_and(|font| {
+                        let charmap = font.charmap();
+                        ['0', '…'].into_iter().all(|character| {
+                            charmap
+                                .map(character)
+                                .is_some_and(|glyph| glyph != GlyphId::NOTDEF)
+                        })
+                    })
                 })
-                .flatten()
-                .is_some_and(|glyph| glyph != GlyphId::NOTDEF)
+                .unwrap_or(false)
     }) else {
         return;
     };
@@ -1787,6 +1793,7 @@ fn generic_monospace_shaping_does_not_map_unused_monospaced_family() {
     database.push_face_info(primary);
     let unused_id = database.push_face_info(unused);
     database.set_monospace_family("Memory Test Primary");
+    database.set_sans_serif_family("Memory Test Unused");
     let mut fonts = FontSystem::new_with_locale_and_db("en-US".to_owned(), database);
     let width = measure_cell_width(&mut fonts, "monospace", 400, 14.0);
     assert_eq!(
