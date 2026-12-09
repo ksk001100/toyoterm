@@ -102,6 +102,8 @@ executables. This matched Microsoft ConPTY bundle preserves private
 terminal control strings such as Kitty graphics APC on Windows; the operating
 system ConPTY may filter them. Do not copy or update only one file from the
 pair.
+Windows packaging takes both files directly from the checksum-verified
+`vendor/conpty/win-x64/` bundle so it also works with cached Cargo builds.
 
 The MSI and executables are not currently Authenticode-signed. Signing requires a
 project-owned code-signing certificate. Interactive validation is tracked

@@ -91,13 +91,13 @@ case "$target" in
       created_artifacts="$created_artifacts $dmg_path"
     fi
     ;;
-  *-windows-*)
+  x86_64-*-windows-*)
     msi_version=$(sh scripts/windows-msi-version.sh "$version")
     copy_common_files "$staging_directory"
     cp "$binary_directory/toyoterm.exe" \
       "$binary_directory/toyoterm-gui.exe" \
-      "$binary_directory/conpty.dll" \
-      "$binary_directory/OpenConsole.exe" \
+      vendor/conpty/win-x64/conpty.dll \
+      vendor/conpty/win-x64/OpenConsole.exe \
       "$staging_directory/"
     cp vendor/conpty/LICENSE "$staging_directory/licenses/conpty-MIT.txt"
     cp packaging/windows/Install-Toyoterm.ps1 packaging/windows/Uninstall-Toyoterm.ps1 \
