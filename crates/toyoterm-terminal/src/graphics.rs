@@ -95,6 +95,13 @@ pub(crate) struct TextBlock {
     alternate: bool,
 }
 
+#[derive(Clone, Copy)]
+pub(crate) enum TextBlockCell<'a> {
+    Empty,
+    Covered,
+    Anchor(&'a TextBlock),
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum PlacementKind {
     Sixel,
@@ -453,23 +460,46 @@ impl Graphics {
         }
     }
 
-    pub fn text_block_at(&self, alternate: bool, row: i32, column: u16) -> Option<&TextBlock> {
-        self.text_blocks.iter().rev().find(|block| {
-            block.alternate == alternate && block.row == row && block.column == column
-        })
-    }
+    /// Fill a reusable row buffer and return the visible end of this row's anchors.
+    pub fn snapshot_text_blocks<'a>(
+        &'a self,
+        alternate: bool,
+        row: i32,
+        columns: u16,
+        cells: &mut Vec<TextBlockCell<'a>>,
+    ) -> u16 {
+        cells.clear();
+        let mut anchor_end = 0;
+        for block in &self.text_blocks {
+            if block.alternate != alternate
+                || row < block.row
+                || row >= block.row + i32::from(block.size.rows)
+                || block.column >= columns
+            {
+                continue;
+            }
 
-    pub fn text_block_row_end(&self, alternate: bool, row: i32) -> u16 {
-        self.text_blocks
-            .iter()
-            .filter(|block| block.alternate == alternate && block.row == row)
-            .map(|block| block.column.saturating_add(u16::from(block.columns)))
-            .max()
-            .unwrap_or(0)
-    }
-
-    pub fn text_block_covers(&self, alternate: bool, row: i32, column: u16) -> bool {
-        self.text_block_bounds_at(alternate, row, column).is_some()
+            let end = block
+                .column
+                .saturating_add(u16::from(block.columns))
+                .min(columns);
+            let start = usize::from(block.column);
+            let end_index = usize::from(end);
+            if end_index > cells.len() {
+                cells.resize(end_index, TextBlockCell::Empty);
+            }
+            for cell in &mut cells[start..end_index] {
+                if matches!(cell, TextBlockCell::Empty) {
+                    *cell = TextBlockCell::Covered;
+                }
+            }
+            if row == block.row {
+                // An anchor takes precedence over coverage from any other block.
+                cells[start] = TextBlockCell::Anchor(block);
+                anchor_end = anchor_end.max(end);
+            }
+        }
+        anchor_end
     }
 
     pub fn text_block_bounds_at(

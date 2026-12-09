@@ -606,6 +606,7 @@ pub(super) fn terminal_backgrounds(
     let pane_bottom = pane.y.saturating_add(pane.height);
     let origin_x = pane.x as f32 + layout.horizontal_padding;
     let origin_y = pane.y as f32 + layout.vertical_padding;
+    let has_transparent_colors = terminal_colors_have_transparency(colors, default_opacity);
     let mut backgrounds = Vec::new();
 
     for (row, cells) in snapshot.cells.iter().enumerate() {
@@ -619,32 +620,31 @@ pub(super) fn terminal_backgrounds(
             break;
         }
         for cell in cells {
+            if !render_default_cells
+                && !cell.attributes.inverse
+                && cell.attributes.background == CellColor::Default
+            {
+                continue;
+            }
+            let color = displayed_background(cell.attributes, colors);
+            if !render_default_cells && !has_background_image && color == colors.background {
+                continue;
+            }
+            if has_transparent_colors
+                && transparent_background_opacity(
+                    color,
+                    &colors.transparent_backgrounds,
+                    default_opacity,
+                )
+                .is_some_and(|opacity| opacity < 1.0)
+            {
+                continue;
+            }
             let cell_bottom = cell.text_size.map_or(bottom, |size| {
                 (origin_y + (row + usize::from(size.rows)) as f32 * layout.line_height)
                     .ceil()
                     .max(0.0) as u32
             });
-            let color = if cell.attributes.inverse {
-                resolve_cell_color(cell.attributes.foreground, colors.foreground, &colors.ansi)
-            } else {
-                resolve_cell_color(cell.attributes.background, colors.background, &colors.ansi)
-            };
-            let default_cell =
-                !cell.attributes.inverse && cell.attributes.background == CellColor::Default;
-            if transparent_background_opacity(
-                color,
-                &colors.transparent_backgrounds,
-                default_opacity,
-            )
-            .is_some_and(|opacity| opacity < 1.0)
-            {
-                continue;
-            }
-            if (default_cell && !render_default_cells)
-                || (!has_background_image && color == colors.background && !render_default_cells)
-            {
-                continue;
-            }
             let left = (origin_x + f32::from(cell.column) * layout.cell_width)
                 .floor()
                 .max(0.0) as u32;
@@ -716,6 +716,10 @@ pub(super) fn terminal_transparent_backgrounds(
     colors: &TerminalColors,
     default_opacity: f32,
 ) -> Vec<(PaneRect, [u8; 3], f32)> {
+    if !terminal_colors_have_transparency(colors, default_opacity) {
+        return Vec::new();
+    }
+
     let mut backgrounds = Vec::new();
     for row in 0..snapshot.rows {
         let cells = snapshot
@@ -776,6 +780,17 @@ pub(super) fn terminal_transparent_backgrounds(
         }
     }
     backgrounds
+}
+
+pub(super) fn terminal_colors_have_transparency(
+    colors: &TerminalColors,
+    default_opacity: f32,
+) -> bool {
+    colors
+        .transparent_backgrounds
+        .iter()
+        .flatten()
+        .any(|entry| entry.opacity.unwrap_or(default_opacity).clamp(0.0, 1.0) < 1.0)
 }
 
 fn transparent_background_opacity(

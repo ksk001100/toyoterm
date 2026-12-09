@@ -1,5 +1,5 @@
 use super::graphics::{
-    GraphicResult, Graphics, ImageFileRequest, ImageFileResult, PlaceholderCell,
+    GraphicResult, Graphics, ImageFileRequest, ImageFileResult, PlaceholderCell, TextBlockCell,
     handler::{GraphicsHandler, SemanticMarkerKind, SemanticMarkers},
     stream::{Stream, Token},
 };
@@ -1571,6 +1571,7 @@ impl TerminalBackend for AlacrittyTerminalBackend {
             .and_then(|selection| selection.to_range(&self.terminal));
         let mut selection = Vec::new();
         let mut placeholders = Vec::new();
+        let mut text_blocks = Vec::new();
 
         for viewport_row in 0..rows {
             let line = Line(viewport_row as i32 - display_offset);
@@ -1587,20 +1588,18 @@ impl TerminalBackend for AlacrittyTerminalBackend {
                         && !is_default_blank_grid_cell(cell)
                 })
                 .map_or(0, |column| column + 1);
-            let rendered_columns = grid_rendered_columns.max(
+            let anchor_end =
                 self.graphics
-                    .text_block_row_end(alternate, line.0)
-                    .min(columns),
-            );
+                    .snapshot_text_blocks(alternate, line.0, columns, &mut text_blocks);
+            let rendered_columns = grid_rendered_columns.max(anchor_end);
             let mut text = String::with_capacity(rendered_columns as usize);
             let mut cells = Vec::with_capacity(rendered_columns as usize);
             for column in 0..rendered_columns {
-                let sized_text = self.graphics.text_block_at(alternate, line.0, column);
-                if sized_text.is_none()
-                    && self.graphics.text_block_covers(alternate, line.0, column)
-                {
-                    continue;
-                }
+                let sized_text = match text_blocks.get(usize::from(column)) {
+                    Some(TextBlockCell::Anchor(block)) => Some(*block),
+                    Some(TextBlockCell::Covered) => continue,
+                    Some(TextBlockCell::Empty) | None => None,
+                };
                 let cell = &grid[line][Column(column as usize)];
                 if cell
                     .flags

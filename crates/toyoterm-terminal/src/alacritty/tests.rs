@@ -165,6 +165,24 @@ fn normal_text_skips_the_lower_rows_of_an_osc66_block() {
 }
 
 #[test]
+fn osc66_snapshot_masks_lower_row_when_anchor_is_above_viewport() {
+    let mut backend = AlacrittyTerminalBackend::new(10, 3);
+    backend.advance(b"\x1b[48;5;1m\x1b]66;s=2;A\x07\x1b[0m\x1b[2;3HX\x1b[3;1H\n");
+
+    let snapshot = backend.snapshot();
+    assert_eq!(snapshot.lines[0], "X");
+    assert_eq!(snapshot.cells[0].len(), 1);
+    assert_eq!(snapshot.cells[0][0].column, 2);
+
+    backend.scroll_display(1);
+    let snapshot = backend.snapshot();
+    assert_eq!(snapshot.lines[0], "A");
+    assert_eq!(snapshot.cells[0][0].width, 2);
+    assert_eq!(snapshot.cells[0][0].text_size.unwrap().rows, 2);
+    assert_eq!(snapshot.lines[1], "X");
+}
+
+#[test]
 fn osc66_skips_all_adjacent_lower_row_blocks_even_without_autowrap() {
     let mut normal = AlacrittyTerminalBackend::new(10, 3);
     normal.advance(b"\x1b]66;s=2;AB\x07\x1b[2;1H\x1b[?7lX");
