@@ -283,6 +283,18 @@ fn search_direction(direction: PaneSearchDirection) -> SearchDirection {
 }
 
 impl UiState {
+    pub(crate) fn update_ime_preedit(&mut self, text: String) -> bool {
+        // Wayland can send an empty preedit when acknowledging a cursor update,
+        // even when there is no composition to clear.
+        if text.is_empty() && self.ime_preedit.is_none() {
+            return false;
+        }
+        self.ime_preedit = (!text.is_empty()).then_some(text);
+        self.leader_deadline = None;
+        self.key_sequences.clear();
+        true
+    }
+
     pub(super) fn set_pane_badge(&mut self, pane: PaneId, badge: Option<String>) {
         match badge {
             Some(badge) => {

@@ -83,6 +83,7 @@ Toyoterm.configure do |config|
 
   # The leader prefix is optional. These are the former built-in GUI bindings,
   # expressed entirely through the config DSL.
+  # For example, press Ctrl+B, then S within one second to split right.
   config.leader key: "b", mods: "CTRL", timeout: 1000
 
   config.keys do

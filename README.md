@@ -177,6 +177,8 @@ Use [starter/minimal.rb](examples/starter/minimal.rb) or
 is useful for prompt icons; specify its exact installed family name. Logical
 symbol bindings use the produced character, so `key("$")` matches `$` even
 though typing it requires Shift on many keyboard layouts.
+Leader chords and multi-step bindings remain pending through empty IME
+notifications when no text is being composed.
 
 Configuration is selected by `--config`, then `TOYOTERM_CONFIG_FILE`, then the
 platform default. See [configuration loading](docs/mruby-api.md#loading-configuration)

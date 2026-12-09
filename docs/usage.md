@@ -6,6 +6,8 @@ See the [documentation index](README.md) for configuration, installation, and de
 
 There are no built-in GUI key bindings. Copy the bindings from
 [default configuration](../examples/starter/config.rb) into your `config.rb` and change them as needed.
+Empty IME notifications between keystrokes preserve pending leader chords
+and key sequences when no composition is active.
 
 - Type normally to send input to the PTY
 - Click a workspace or tab label to activate it
