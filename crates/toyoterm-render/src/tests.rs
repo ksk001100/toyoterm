@@ -1742,19 +1742,23 @@ fn font_memory_counts_shared_collection_data_once() {
 
 #[test]
 fn generic_monospace_shaping_does_not_map_unused_monospaced_family() {
+    use glyphon::cosmic_text::skrifa::{FontRef, GlyphId, MetadataProvider};
+
     let installed = configured_font_system(&[]);
-    let query = glyphon::fontdb::Query {
-        families: &[Family::Monospace],
-        ..Default::default()
-    };
-    let primary = installed
-        .db()
-        .query(&query)
-        .and_then(|id| installed.db().face(id))
-        .or_else(|| installed.db().faces().find(|face| face.monospaced));
-    let Some(primary) = primary else {
-        // Like the renderer's other shaping tests, actual font data is supplied
-        // by the host. Metadata-only fallback coverage above always runs.
+    let database = installed.db();
+    // Cell-width measurement shapes "0". A font without that glyph
+    // legitimately loads a fallback and cannot serve as the primary.
+    let Some(primary) = database.faces().find(|face| {
+        face.monospaced
+            && !face.post_script_name.contains("Emoji")
+            && matches!(face.source, glyphon::fontdb::Source::File(_))
+            && database
+                .with_face_data(face.id, |data, index| {
+                    FontRef::from_index(data, index).ok()?.charmap().map('0')
+                })
+                .flatten()
+                .is_some_and(|glyph| glyph != GlyphId::NOTDEF)
+    }) else {
         return;
     };
     let Some(unused) = installed.db().faces().find(|face| {
