@@ -25,6 +25,7 @@ Toyoterm.configure do |config|
   config.ui.line_height = 1.2857143
   config.behavior.scroll_lines = 3
   config.scrollback_lines = 10_000
+  # Press Ctrl+B, then V within one second to split right.
   config.leader key: "b", mods: "CTRL", timeout: 1000
 
   config.keys do
