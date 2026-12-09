@@ -1311,9 +1311,9 @@ impl ApplicationHandler<AppEvent> for ToyotermApplication {
                 }
             }
             WindowEvent::Ime(Ime::Preedit(text, _cursor)) => {
-                self.ui.leader_deadline = None;
-                self.ui.key_sequences.clear();
-                self.ui.ime_preedit = (!text.is_empty()).then_some(text);
+                if !self.ui.update_ime_preedit(text) {
+                    return;
+                }
                 self.sync_active_renderer(window.scale_factor());
                 window.request_redraw();
             }
