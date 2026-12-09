@@ -986,12 +986,11 @@ fn spawn_pty_reader(
                         break;
                     }
                     Ok(count) => {
-                        let pending_event = pending.clone();
                         if !pending.append(&buffer[..count], || {
                             event_proxy
                                 .send_event(AppEvent::Output {
                                     pane,
-                                    pending: pending_event.clone(),
+                                    pending: pending.clone(),
                                 })
                                 .is_ok()
                         }) {

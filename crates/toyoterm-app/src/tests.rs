@@ -60,23 +60,26 @@ fn pty_output_reuses_drained_buffer_allocations() {
 #[test]
 fn pty_output_applies_backpressure_at_the_memory_limit() {
     let pending = Arc::new(PtyOutputBuffer::default());
-    assert!(pending.append(&vec![0; MAX_PENDING_PTY_OUTPUT_BYTES], || true));
     let (ready_tx, ready_rx) = mpsc::channel();
-    let (started_tx, started_rx) = mpsc::channel();
     let worker_pending = pending.clone();
     let worker = thread::spawn(move || {
-        started_tx.send(()).unwrap();
-        worker_pending.append(b"x", || ready_tx.send(()).is_ok())
+        let mut payload = vec![0; MAX_PENDING_PTY_OUTPUT_BYTES - 1];
+        payload.extend_from_slice(b"xy");
+        worker_pending.append(&payload, || ready_tx.send(()).is_ok())
     });
 
-    started_rx.recv().unwrap();
+    ready_rx
+        .recv_timeout(Duration::from_secs(1))
+        .expect("filling the PTY buffer should send a wakeup");
     assert!(ready_rx.recv_timeout(Duration::from_millis(20)).is_err());
-    assert_eq!(pending.take().len(), MAX_PENDING_PTY_OUTPUT_BYTES);
+    let first_batch = pending.take();
+    assert_eq!(first_batch.len(), MAX_PENDING_PTY_OUTPUT_BYTES);
+    assert_eq!(first_batch.last(), Some(&b'x'));
     ready_rx
         .recv_timeout(Duration::from_secs(1))
         .expect("draining should release the PTY reader");
     assert!(worker.join().unwrap());
-    assert_eq!(pending.take(), b"x");
+    assert_eq!(pending.take(), b"y");
 }
 
 #[test]

@@ -146,6 +146,51 @@ fn snapshots_plain_and_urls() {
 
 #[test]
 #[ignore = "manual performance measurement"]
+fn snapshots_with_sized_text() {
+    let mut backend = AlacrittyTerminalBackend::with_scrollback(160, 40, 2000);
+    let sized_row = "\x1b]66;s=2:w=1;AB\x07".repeat(40);
+    let ordinary_tail = "ordinary text and numbers 0123456789 ".repeat(2);
+    let input = format!("{sized_row}{ordinary_tail}\r\n\x1b[81G{ordinary_tail}\r\n").repeat(45);
+    backend.advance(input.as_bytes());
+    let snapshot = backend.snapshot();
+    assert_eq!(
+        snapshot
+            .cells
+            .iter()
+            .flatten()
+            .filter(|cell| cell.text_size.is_some())
+            .count(),
+        760
+    );
+    measure("snapshot_sized_text", 20, None, || {
+        black_box(backend.snapshot());
+    });
+
+    backend.advance(b"\x1b[?1049h");
+    for row in 1..=40 {
+        backend.advance(format!("\x1b[{row};1H{ordinary_tail}{ordinary_tail}").as_bytes());
+    }
+    let snapshot = backend.snapshot();
+    assert!(snapshot.cells.iter().all(|row| !row.is_empty()));
+    assert!(
+        snapshot
+            .cells
+            .iter()
+            .flatten()
+            .all(|cell| cell.text_size.is_none())
+    );
+    measure(
+        "snapshot_plain_with_sized_text_on_other_screen",
+        20,
+        None,
+        || {
+            black_box(backend.snapshot());
+        },
+    );
+}
+
+#[test]
+#[ignore = "manual performance measurement"]
 fn cold_scrollback_search() {
     let mut backend = AlacrittyTerminalBackend::with_scrollback(100, 40, 2000);
     for row in 0..1000 {

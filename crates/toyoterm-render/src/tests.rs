@@ -1545,6 +1545,40 @@ fn maps_matching_cell_backgrounds_to_kitty_opacity() {
 }
 
 #[test]
+fn only_configured_translucent_cells_emit_transparent_rectangles() {
+    let mut terminal = AlacrittyTerminalBackend::new(4, 1);
+    terminal.advance(b"a\x1b[48;2;255;0;0mb");
+    let snapshot = terminal.snapshot();
+    let pane = PaneRect::new(0, 0, 36, 18);
+    let layout = TextLayout {
+        font_size: 14.0,
+        line_height: 18.0,
+        cell_width: 9.0,
+        horizontal_padding: 0.0,
+        vertical_padding: 0.0,
+    };
+    let mut colors = test_terminal_colors([220; 3], [0; 3], default_ansi_palette());
+    let red = [255, 0, 0];
+
+    assert!(terminal_transparent_backgrounds(&snapshot, pane, layout, &colors, 0.6).is_empty());
+    colors.transparent_backgrounds[0] = Some(TerminalTransparentColor {
+        color: red,
+        opacity: Some(1.0),
+    });
+    assert!(terminal_transparent_backgrounds(&snapshot, pane, layout, &colors, 0.6).is_empty());
+
+    colors.transparent_backgrounds[0] = Some(TerminalTransparentColor {
+        color: red,
+        opacity: None,
+    });
+    assert!(terminal_transparent_backgrounds(&snapshot, pane, layout, &colors, 1.0).is_empty());
+    assert_eq!(
+        terminal_transparent_backgrounds(&snapshot, pane, layout, &colors, 0.6),
+        [(PaneRect::new(9, 0, 9, 18), red, 0.6)]
+    );
+}
+
+#[test]
 fn parses_configured_render_colors() {
     let style = RenderStyle::from_hex(
         "JetBrains Mono",

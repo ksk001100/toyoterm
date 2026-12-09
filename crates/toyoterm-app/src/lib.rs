@@ -173,8 +173,14 @@ impl PtyOutputBuffer {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         let PtyOutputState { bytes, spare } = &mut *state;
+        let was_full = bytes.len() == MAX_PENDING_PTY_OUTPUT_BYTES;
         std::mem::swap(bytes, spare);
         let bytes = std::mem::take(spare);
+        drop(state);
+        // The pane's reader waits only when the pending buffer is full.
+        if was_full {
+            self.drained.notify_one();
+        }
         tracing::trace!(
             target: "toyoterm::soak",
             pty_pending_bytes = bytes.len(),
@@ -182,7 +188,6 @@ impl PtyOutputBuffer {
             pty_pending_limit = MAX_PENDING_PTY_OUTPUT_BYTES,
             "draining bounded PTY output"
         );
-        self.drained.notify_one();
         bytes
     }
 

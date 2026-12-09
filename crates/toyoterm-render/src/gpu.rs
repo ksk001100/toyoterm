@@ -229,14 +229,6 @@ struct CellRunBuffer {
     cells: Vec<toyoterm_terminal::TerminalCell>,
 }
 
-fn terminal_colors_have_transparency(colors: &TerminalColors, default_opacity: f32) -> bool {
-    colors
-        .transparent_backgrounds
-        .iter()
-        .flatten()
-        .any(|entry| entry.opacity.unwrap_or(default_opacity).clamp(0.0, 1.0) < 1.0)
-}
-
 pub(super) fn transparent_cell_fill(
     color: [u8; 3],
     opacity: f32,
