@@ -339,6 +339,7 @@ impl ToyotermApplication {
             renderer.update_status_bars(&statuses, layout);
             renderer.update_config_error(config_error, layout);
             renderer.update_preedit(self.ui.ime_preedit.as_deref(), layout);
+            self.ui.terminal_render_pending = false;
         }
         self.update_ime_cursor_area(
             scale_factor,

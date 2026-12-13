@@ -343,13 +343,19 @@ pub(super) fn intern_font_family(family: &str) -> &'static str {
 }
 
 pub(super) fn resolve_font_family(family: &str) -> Family<'_> {
-    match family.to_ascii_lowercase().as_str() {
-        "monospace" => Family::Monospace,
-        "sans-serif" | "sans serif" => Family::SansSerif,
-        "serif" => Family::Serif,
-        "cursive" => Family::Cursive,
-        "fantasy" => Family::Fantasy,
-        _ => Family::Name(family),
+    if family.eq_ignore_ascii_case("monospace") {
+        Family::Monospace
+    } else if family.eq_ignore_ascii_case("sans-serif") || family.eq_ignore_ascii_case("sans serif")
+    {
+        Family::SansSerif
+    } else if family.eq_ignore_ascii_case("serif") {
+        Family::Serif
+    } else if family.eq_ignore_ascii_case("cursive") {
+        Family::Cursive
+    } else if family.eq_ignore_ascii_case("fantasy") {
+        Family::Fantasy
+    } else {
+        Family::Name(family)
     }
 }
 

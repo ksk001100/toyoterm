@@ -629,7 +629,7 @@ impl ToyotermApplication {
             if let Some(terminal) = self.active_terminal_mut() {
                 terminal.scroll_display(steps);
             }
-            self.sync_active_renderer(window.scale_factor());
+            self.ui.terminal_render_pending = true;
             window.request_redraw();
         }
     }

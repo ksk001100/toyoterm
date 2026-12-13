@@ -53,6 +53,11 @@ pub(crate) enum Token<'a> {
     Cancel,
 }
 
+pub(crate) enum Tokens<'a> {
+    Passthrough(&'a [u8]),
+    Parsed(Vec<Token<'static>>),
+}
+
 impl Token<'_> {
     pub fn into_owned(self) -> Token<'static> {
         match self {
@@ -79,7 +84,7 @@ impl Token<'_> {
 }
 
 impl Stream {
-    pub fn advance<'a>(&mut self, bytes: &'a [u8]) -> Vec<Token<'a>> {
+    pub fn advance<'a>(&mut self, bytes: &'a [u8]) -> Tokens<'a> {
         // Complete text/CSI reads need no reconstruction. Keep the incremental
         // path for strings, queries, malformed CSI and sequences split by a PTY
         // read. Speculative scanning must not change state on fallback.
@@ -88,9 +93,9 @@ impl Stream {
         {
             self.utf8_continuations = continuations;
             return if bytes.is_empty() {
-                Vec::new()
+                Tokens::Parsed(Vec::new())
             } else {
-                vec![Token::Text(Cow::Borrowed(bytes))]
+                Tokens::Passthrough(bytes)
             };
         }
         let mut tokens = Vec::new();
@@ -98,8 +103,8 @@ impl Stream {
         let mut offset = 0;
         while offset < bytes.len() {
             // Ordinary ASCII cannot introduce a graphics string or continue UTF-8.
-            // Copy mixed runs in bulk and borrow entirely ASCII reads, avoiding
-            // a parser state move per byte. ESC and non-ASCII remain incremental.
+            // Copy mixed runs in bulk, avoiding a parser state move per byte.
+            // ESC and non-ASCII remain incremental.
             if matches!(self.state, State::Ground) {
                 let count = bytes[offset..]
                     .iter()
@@ -107,10 +112,6 @@ impl Stream {
                     .unwrap_or(bytes.len() - offset);
                 if count > 0 {
                     self.utf8_continuations = 0;
-                    if offset == 0 && count == bytes.len() {
-                        tokens.push(Token::Text(Cow::Borrowed(bytes)));
-                        return tokens;
-                    }
                     text.extend_from_slice(&bytes[offset..offset + count]);
                     offset += count;
                     continue;
@@ -289,7 +290,7 @@ impl Stream {
         if !text.is_empty() {
             tokens.push(Token::Text(text.into()));
         }
-        tokens
+        Tokens::Parsed(tokens)
     }
 }
 
@@ -348,11 +349,18 @@ fn passthrough_continuations(bytes: &[u8], mut continuations: u8) -> Option<u8> 
 mod tests {
     use super::*;
 
+    fn into_tokens(result: Tokens<'_>) -> Vec<Token<'_>> {
+        match result {
+            Tokens::Passthrough(bytes) => vec![Token::Text(Cow::Borrowed(bytes))],
+            Tokens::Parsed(tokens) => tokens,
+        }
+    }
+
     fn collect(chunks: &[&[u8]]) -> Vec<Token<'static>> {
         let mut stream = Stream::default();
         let mut result = Vec::new();
         for chunk in chunks {
-            for token in stream.advance(chunk) {
+            for token in into_tokens(stream.advance(chunk)) {
                 if let Token::Text(bytes) = token {
                     if let Some(Token::Text(previous)) = result.last_mut() {
                         previous.to_mut().extend_from_slice(&bytes);
@@ -380,11 +388,11 @@ mod tests {
         let mut stream = Stream::default();
         stream.advance(b"\xc2");
         assert!(matches!(
-            stream.advance(b"plain\r\n\ttext").as_slice(),
-            [Token::Text(Cow::Borrowed(b"plain\r\n\ttext"))]
+            stream.advance(b"plain\r\n\ttext"),
+            Tokens::Passthrough(b"plain\r\n\ttext")
         ));
         assert_eq!(
-            stream.advance(b"\x9fGq=2\x9c"),
+            into_tokens(stream.advance(b"\x9fGq=2\x9c")),
             vec![Token::Graphic(b'_', b"Gq=2".to_vec())]
         );
     }
@@ -392,16 +400,17 @@ mod tests {
     #[test]
     fn borrows_complete_ansi_and_utf8_reads() {
         let bytes = "\x1b[1;32mАĝĞğ界😀\x1b[0m\r\n".as_bytes();
-        assert!(matches!(Stream::default().advance(bytes).as_slice(),
-            [Token::Text(Cow::Borrowed(text))] if *text == bytes));
+        assert!(matches!(Stream::default().advance(bytes),
+            Tokens::Passthrough(text) if std::ptr::eq(text, bytes)));
         let mut stream = Stream::default();
         stream.advance(b"\xc2");
+        assert!(into_tokens(stream.advance(b"")).is_empty());
         assert!(matches!(
-            stream.advance(b"\x9f").as_slice(),
-            [Token::Text(Cow::Borrowed(b"\x9f"))]
+            stream.advance(b"\x9f"),
+            Tokens::Passthrough(b"\x9f")
         ));
         assert_eq!(
-            stream.advance(b"\x9fGq=2\x9c"),
+            into_tokens(stream.advance(b"\x9fGq=2\x9c")),
             vec![Token::Graphic(b'_', b"Gq=2".to_vec())]
         );
     }

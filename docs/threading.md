@@ -101,6 +101,12 @@ provide backpressure. This prevents high-volume output from creating an
 unbounded queue of separately allocated 8 KiB application events while
 preserving byte order and EOF ordering.
 
+The main thread applies PTY output, mouse drag selection, and native wheel
+scrolling to the terminal immediately. These updates share a pending redraw so
+the next visible frame snapshots and shapes the latest terminal state once. If
+another action synchronizes the renderer first, that synchronization consumes
+the pending updates.
+
 Script requests carry an immutable mux/object-model snapshot and clipboard
 snapshot. The object model, handle list, and clipboard text use `Arc` ownership
 so cloning a request context cannot deep-clone the snapshot; no lock or mutable
