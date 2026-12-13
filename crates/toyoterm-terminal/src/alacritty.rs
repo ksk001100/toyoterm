@@ -1,8 +1,9 @@
 use super::graphics::{
     GraphicResult, Graphics, ImageFileRequest, ImageFileResult, PlaceholderCell, TextBlockCell,
     handler::{GraphicsHandler, SemanticMarkerKind, SemanticMarkers},
-    stream::{Stream, Token},
+    stream::{Stream, Token, Tokens},
 };
+use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -265,20 +266,29 @@ impl AlacrittyTerminalBackend {
     }
 
     fn collect_vt_events(&mut self) {
-        let visual_bell = self.render_colors().visual_bell;
-        self.pending_events
-            .extend(self.events.try_iter().map(|event| {
-                if matches!(event, TerminalEvent::Bell { .. }) {
-                    TerminalEvent::Bell { visual_bell }
-                } else {
-                    event
-                }
-            }));
+        let mut visual_bell = None;
+        for event in self.events.try_iter() {
+            let event = match event {
+                TerminalEvent::Bell { .. } => TerminalEvent::Bell {
+                    visual_bell: *visual_bell
+                        .get_or_insert_with(|| self.render_colors().visual_bell),
+                },
+                event => event,
+            };
+            self.pending_events.push(event);
+        }
     }
 
     fn advance_vt(&mut self, bytes: &[u8]) {
-        for token in self.graphics_stream.advance(bytes) {
-            self.process_graphic_token(token);
+        match self.graphics_stream.advance(bytes) {
+            Tokens::Passthrough(bytes) => {
+                self.process_graphic_token(Token::Text(Cow::Borrowed(bytes)));
+            }
+            Tokens::Parsed(tokens) => {
+                for token in tokens {
+                    self.process_graphic_token(token);
+                }
+            }
         }
     }
 

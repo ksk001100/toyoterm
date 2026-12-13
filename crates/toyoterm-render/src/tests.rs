@@ -1618,6 +1618,22 @@ fn parses_configured_render_colors() {
 }
 
 #[test]
+fn font_family_resolution_preserves_generic_aliases_and_names() {
+    for (name, family) in [
+        ("MonoSpace", Family::Monospace),
+        ("SANS-SERIF", Family::SansSerif),
+        ("Sans Serif", Family::SansSerif),
+        ("SeRiF", Family::Serif),
+        ("CURSIVE", Family::Cursive),
+        ("Fantasy", Family::Fantasy),
+        ("Noto Sans 日本語", Family::Name("Noto Sans 日本語")),
+        (" sans-serif", Family::Name(" sans-serif")),
+    ] {
+        assert_eq!(resolve_font_family(name), family);
+    }
+}
+
+#[test]
 fn configured_font_fallback_preserves_user_priority() {
     let fallback = ConfiguredFallback::new(&["CJK First".to_owned(), "Emoji Second".to_owned()]);
     assert_eq!(

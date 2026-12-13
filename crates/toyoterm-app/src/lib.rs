@@ -1192,7 +1192,7 @@ impl ApplicationHandler<AppEvent> for ToyotermApplication {
                     if let Some(terminal) = self.active_terminal_mut() {
                         terminal.update_selection(column, row);
                     }
-                    self.sync_active_renderer(window.scale_factor());
+                    self.ui.terminal_render_pending = true;
                     window.request_redraw();
                 } else if self.ui.selector.is_none() {
                     self.handle_mouse_motion(event_loop, &window);
@@ -1365,7 +1365,6 @@ impl ApplicationHandler<AppEvent> for ToyotermApplication {
                     return;
                 }
                 if self.ui.terminal_render_pending {
-                    self.ui.terminal_render_pending = false;
                     self.sync_active_renderer(window.scale_factor());
                 }
                 let render_result = self.platform.renderer.as_mut().map(GpuRenderer::render);
